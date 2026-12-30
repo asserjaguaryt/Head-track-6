@@ -1,0 +1,24 @@
+name: Build Windows EXE
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", architecture: x64}
+      - run: pip install -r requirements.txt
+      - run: curl.exe -fL -o face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+      - run: pyinstaller --noconfirm --windowed --name HeadTracker --icon icon.ico --collect-all mediapipe --add-data "face_landmarker.task;." --add-data "icon.ico;." headtracker.py
+      - name: Test the built EXE
+        run: |
+          Copy-Item README.txt dist/HeadTracker/
+          Copy-Item -Recurse dist/HeadTracker "$env:RUNNER_TEMP/portable test"
+          $p = Start-Process "$env:RUNNER_TEMP/portable test/HeadTracker.exe" --selftest -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP/portable test/selftest.log"; exit 1 }
+      - run: choco install innosetup --version=6.3.3 -y --allow-downgrade --no-progress
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - uses: actions/upload-artifact@v4
+        with: {name: HeadTracker-Portable, path: dist/HeadTracker}
+      - uses: actions/upload-artifact@v4
+        with: {name: HeadTracker-Installer, path: release/Installer.exe}
