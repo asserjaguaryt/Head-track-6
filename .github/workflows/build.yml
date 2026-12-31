@@ -1,3 +1,38 @@
-- uses: actions/setup-python@v5
-  with:
-    python-version: '3.11'concurrency: 
+name: Build Windows EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: pip install -r requirements.txt pyinstaller
+
+      - run: curl.exe -fL -o face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+
+      - run: pyinstaller --noconfirm --windowed --name HeadTracker --icon icon.ico --collect-all mediapipe --add-data "face_landmarker.task;." headtracker.py
+
+      - run: copy face_landmarker.task dist\HeadTracker\
+
+      - run: choco install innosetup --version=6.3.3 -y --allow-downgrade --no-progress
+
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Oinstaller_out installer.iss'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeadTracker-Portable
+          path: dist/HeadTracker
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeadTracker-Installer
+          path: installer_out/*.exe
+          
